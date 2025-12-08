@@ -1,0 +1,107 @@
+{
+  "name": "Logicus-Core",
+  "fullName": "Logicus Core ERP System",
+  "type": "enterprise-application",
+  "category": "ERP",
+  "language": ["TypeScript", "JavaScript", "SQL"],
+  "framework": "Node.js",
+  "frontend": "React",
+  "backend": "Express/NestJS",
+  "database": "PostgreSQL",
+  "status": "active",
+  "phase": "Phase 1: Foundation and Strategy",
+  "created": "2025-11-30",
+  "lastModified": "2025-11-30",
+  "version": "0.1.0-alpha",
+  "description": "Logicus Core is a comprehensive Enterprise Resource Planning (ERP) system built using an agent-orchestrated development approach. The system is designed to be modular, scalable, and enterprise-grade, covering core business functions including Finance, Supply Chain, HR, CRM, and more.",
+  "targetMarket": "Small to Medium Enterprises (SMEs) and Growing Businesses",
+  "competitiveAdvantage": "AI-assisted development with 14 specialized agent profiles ensuring comprehensive quality, modern tech stack, and modular architecture",
+  "modules": {
+    "planned": [
+      "Core Finance & Accounting",
+      "Supply Chain Management",
+      "Human Resources Management",
+      "Customer Relationship Management (CRM)",
+      "Inventory Management",
+      "Sales & Order Management",
+      "Procurement",
+      "Business Intelligence & Reporting",
+      "Multi-tenant Architecture",
+      "Role-Based Access Control (RBAC)"
+    ],
+    "current": []
+  },
+  "agentOrchestration": {
+    "enabled": true,
+    "totalAgents": 14,
+    "currentPhase": "Phase 1: Foundation and Strategy",
+    "agents": [
+      {"id": 1, "role": "Product Manager", "codename": "Strategos", "status": "pending"},
+      {"id": 2, "role": "Project Manager", "codename": "Conductor", "status": "pending"},
+      {"id": 3, "role": "Business Analyst", "codename": "Linguist", "status": "pending"},
+      {"id": 4, "role": "Solution Architect", "codename": "Architect", "status": "pending"},
+      {"id": 5, "role": "Backend Developer", "codename": "Forge", "status": "pending"},
+      {"id": 6, "role": "Frontend Developer", "codename": "Canvas", "status": "pending"},
+      {"id": 7, "role": "Database Architect", "codename": "Keeper", "status": "pending"},
+      {"id": 8, "role": "DevOps Engineer", "codename": "Pipeline", "status": "pending"},
+      {"id": 9, "role": "UX Designer", "codename": "Aura", "status": "pending"},
+      {"id": 10, "role": "QA Engineer", "codename": "Sentinel", "status": "pending"},
+      {"id": 11, "role": "Application Support Engineer", "codename": "Medic", "status": "pending"},
+      {"id": 12, "role": "Implementation Consultant", "codename": "Nexus", "status": "pending"},
+      {"id": 13, "role": "Supervisor Agent", "codename": "Overseer", "status": "pending"},
+      {"id": 14, "role": "Code Quality Manager", "codename": "Paladin", "status": "pending"}
+    ]
+  },
+  "technicalStack": {
+    "frontend": {
+      "framework": "React 18+",
+      "stateManagement": "Redux Toolkit / Zustand",
+      "uiLibrary": "Material-UI / Ant Design",
+      "language": "TypeScript"
+    },
+    "backend": {
+      "runtime": "Node.js 18+",
+      "framework": "NestJS / Express",
+      "language": "TypeScript",
+      "authentication": "JWT / OAuth 2.0",
+      "api": "RESTful / GraphQL"
+    },
+    "database": {
+      "primary": "PostgreSQL 15+",
+      "orm": "Prisma / TypeORM",
+      "caching": "Redis",
+      "searchEngine": "Elasticsearch (planned)"
+    },
+    "infrastructure": {
+      "containerization": "Docker",
+      "orchestration": "Kubernetes (planned)",
+      "cicd": "GitHub Actions / Jenkins",
+      "cloudProvider": "AWS / Azure / GCP (TBD)",
+      "monitoring": "Prometheus + Grafana"
+    }
+  },
+  "developmentApproach": {
+    "methodology": "Agile (Scrum)",
+    "sprintDuration": "2 weeks",
+    "qualityAssurance": "Multi-stage validation with Overseer agent",
+    "codeReview": "Mandatory for all code via Paladin agent",
+    "testing": "Unit, Integration, E2E tests required",
+    "documentation": "Continuous documentation as deliverables"
+  },
+  "projectStructure": {
+    "src": "Source code for all modules",
+    "tests": "Unit, integration, and E2E tests",
+    "docs": "All project documentation organized by type",
+    "agents": "Agent profiles, deliverables, and summaries",
+    "config": "Configuration files for various environments",
+    ".system": "Project metadata and system files"
+  },
+  "entryFile": "src/index.ts",
+  "buildCommand": "npm run build",
+  "startCommand": "npm run dev",
+  "testCommand": "npm run test",
+  "author": "Logicus Development Team",
+  "license": "Proprietary",
+  "repository": "TBD",
+  "notes": "This project follows a structured agent-orchestrated development approach with 5 distinct phases. Each phase has specific deliverables and quality gates managed by the Overseer agent. All agent interactions are documented and archived for complete traceability."
+}

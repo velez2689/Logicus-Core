@@ -1,0 +1,25 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npm run build:frontend:*)",
+      "Bash(npx vite:*)",
+      "Bash(if exist .vite rmdir /s /q .vite)",
+      "Bash(if exist dist rmdir /s /q dist)",
+      "Bash(find:*)",
+      "Bash(npm run start:prod:*)",
+      "Bash(npm run dev:*)",
+      "Bash(docker-compose up:*)",
+      "Bash(npx prisma migrate:*)",
+      "Bash(docker --version:*)",
+      "Bash(docker run:*)",
+      "Bash(timeout 10 bash:*)",
+      "Bash(docker info:*)",
+      "Bash(git init:*)",
+      "Bash(dir:*)",
+      "Bash(git add:*)",
+      "Bash(rm:*)"
+    ],
+    "deny": [],
+    "ask": []
+  }
+}

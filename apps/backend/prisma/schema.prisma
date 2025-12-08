@@ -1,0 +1,1207 @@
+// Logicus Core ERP - Prisma Schema
+// Multi-tenant architecture with PostgreSQL schemas per tenant
+
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["multiSchema"]
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+  schemas  = ["shared", "public"]
+}
+
+// ============================================================================
+// SHARED SCHEMA - System-wide tables (users, tenants, roles, audit logs)
+// ============================================================================
+
+model Tenant {
+  id           String   @id @default(uuid())
+  name         String
+  slug         String   @unique
+  schemaName   String   @map("schema_name") @db.VarChar(63)
+  plan         String   @default("starter")
+  status       String   @default("active")
+  settings     Json     @default("{}")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  // Relations
+  users        User[]
+  roles        Role[]
+  auditLogs    AuditLog[]
+  sessions     Session[]
+
+  @@map("tenants")
+  @@schema("shared")
+}
+
+model User {
+  id            String    @id @default(uuid())
+  tenantId      String    @map("tenant_id")
+  email         String
+  passwordHash  String    @map("password_hash")
+  firstName     String    @map("first_name")
+  lastName      String    @map("last_name")
+  isActive      Boolean   @default(true) @map("is_active")
+  emailVerified Boolean   @default(false) @map("email_verified")
+  mfaEnabled    Boolean   @default(false) @map("mfa_enabled")
+  mfaSecret     String?   @map("mfa_secret")
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
+  lastLoginAt   DateTime? @map("last_login_at")
+
+  // Relations
+  tenant        Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  userRoles     UserRole[]
+  sessions      Session[]
+  auditLogs     AuditLog[]
+
+  @@unique([tenantId, email])
+  @@index([tenantId, email])
+  @@index([email])
+  @@map("users")
+  @@schema("shared")
+}
+
+model Role {
+  id          String   @id @default(uuid())
+  tenantId    String   @map("tenant_id")
+  name        String
+  description String?
+  isSystem    Boolean  @default(false) @map("is_system")
+  permissions Json     @default("[]")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  // Relations
+  tenant      Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  userRoles   UserRole[]
+
+  @@unique([tenantId, name])
+  @@index([tenantId])
+  @@map("roles")
+  @@schema("shared")
+}
+
+model UserRole {
+  userId     String   @map("user_id")
+  roleId     String   @map("role_id")
+  assignedAt DateTime @default(now()) @map("assigned_at")
+  assignedBy String?  @map("assigned_by")
+
+  // Relations
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role Role @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@id([userId, roleId])
+  @@index([userId])
+  @@index([roleId])
+  @@map("user_roles")
+  @@schema("shared")
+}
+
+model AuditLog {
+  id           String   @id @default(uuid())
+  tenantId     String   @map("tenant_id")
+  userId       String?  @map("user_id")
+  action       String
+  resourceType String   @map("resource_type")
+  resourceId   String?  @map("resource_id")
+  changes      Json?
+  ipAddress    String?  @map("ip_address")
+  userAgent    String?  @map("user_agent")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  // Relations
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user   User?  @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([tenantId, createdAt(sort: Desc)])
+  @@index([userId])
+  @@index([resourceType, resourceId])
+  @@map("audit_logs")
+  @@schema("shared")
+}
+
+model Session {
+  id               String   @id @default(uuid())
+  userId           String   @map("user_id")
+  refreshTokenHash String   @map("refresh_token_hash")
+  expiresAt        DateTime @map("expires_at")
+  createdAt        DateTime @default(now()) @map("created_at")
+  lastUsedAt       DateTime @default(now()) @map("last_used_at")
+  ipAddress        String?  @map("ip_address")
+  userAgent        String?  @map("user_agent")
+
+  // Relations
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  tenantId String @map("tenant_id")
+
+  @@index([userId, expiresAt])
+  @@index([refreshTokenHash])
+  @@map("sessions")
+  @@schema("shared")
+}
+
+// ============================================================================
+// PERMISSION TYPES (for TypeScript type generation)
+// ============================================================================
+
+enum PermissionAction {
+  CREATE
+  READ
+  UPDATE
+  DELETE
+  MANAGE
+
+  @@schema("shared")
+}
+
+enum PermissionResource {
+  USER
+  ROLE
+  TENANT
+  AUDIT_LOG
+  INVOICE
+  CUSTOMER
+  PRODUCT
+  ORDER
+
+  @@schema("shared")
+}
+
+// ============================================================================
+// ACCOUNTING MODULE MODELS (Public Schema - Tenant-specific)
+// ============================================================================
+
+// Chart of Accounts - Define all GL accounts
+model Account {
+  id              String        @id @default(uuid())
+  tenantId        String        @map("tenant_id")
+  code            String        // Account number (e.g., "1000", "5100")
+  name            String        // Account name (e.g., "Cash", "Revenue")
+  description     String?
+  type            String        // ASSET, LIABILITY, EQUITY, REVENUE, EXPENSE
+  subType         String?       // More specific classification
+  parentAccountId String?       @map("parent_account_id")
+  isActive        Boolean       @default(true) @map("is_active")
+  normalBalance   String        // DEBIT or CREDIT
+  createdAt       DateTime      @default(now()) @map("created_at")
+  updatedAt       DateTime      @updatedAt @map("updated_at")
+
+  // Relations
+  journalEntryLines  JournalEntryLine[]
+  parentAccount      Account?      @relation("AccountHierarchy", fields: [parentAccountId], references: [id], onDelete: SetNull)
+  childAccounts      Account[]     @relation("AccountHierarchy")
+
+  @@unique([tenantId, code])
+  @@index([tenantId])
+  @@index([type])
+  @@map("accounts")
+  @@schema("public")
+}
+
+// Journal Entry - Records all GL transactions
+model JournalEntry {
+  id          String              @id @default(uuid())
+  tenantId    String              @map("tenant_id")
+  entryDate   DateTime            @map("entry_date")
+  description String
+  reference   String?             // Invoice #, Check #, etc.
+  status      String              @default("draft") // DRAFT, POSTED, VOID
+  postedDate  DateTime?           @map("posted_date")
+  postedBy    String?             @map("posted_by")
+  memo        String?
+  createdAt   DateTime            @default(now()) @map("created_at")
+  updatedAt   DateTime            @updatedAt @map("updated_at")
+
+  // Relations
+  lineItems   JournalEntryLine[]
+  invoices    Invoice[]
+
+  @@index([tenantId, entryDate(sort: Desc)])
+  @@index([status])
+  @@index([reference])
+  @@map("journal_entries")
+  @@schema("public")
+}
+
+// Journal Entry Line Items - Individual debits and credits
+model JournalEntryLine {
+  id             String       @id @default(uuid())
+  journalEntryId String       @map("journal_entry_id")
+  accountId      String       @map("account_id")
+  amount         Decimal      @db.Decimal(12, 2)
+  debit          Decimal?     @db.Decimal(12, 2) // Amount if debit side
+  credit         Decimal?     @db.Decimal(12, 2) // Amount if credit side
+  description    String?
+  sequence       Int          // Order in entry
+  createdAt      DateTime     @default(now()) @map("created_at")
+
+  // Relations
+  journalEntry   JournalEntry @relation(fields: [journalEntryId], references: [id], onDelete: Cascade)
+  account        Account      @relation(fields: [accountId], references: [id], onDelete: Restrict)
+
+  @@index([journalEntryId])
+  @@index([accountId])
+  @@map("journal_entry_lines")
+  @@schema("public")
+}
+
+// ============================================================================
+// INVOICING MODULE MODELS
+// ============================================================================
+
+model Customer {
+  id              String      @id @default(uuid())
+  tenantId        String      @map("tenant_id")
+  code            String      // Customer code (C001, etc.)
+  name            String
+  email           String?
+  phone           String?
+  contactPerson   String?     @map("contact_person")
+  billingAddress  String?     @map("billing_address")
+  shippingAddress String?     @map("shipping_address")
+  city            String?
+  state           String?
+  country         String?
+  postalCode      String?     @map("postal_code")
+  taxId           String?     @map("tax_id") // VAT ID, SSN, etc.
+  paymentTerms    String?     @map("payment_terms") // NET30, NET60, etc.
+  creditLimit     Decimal?    @db.Decimal(12, 2) @map("credit_limit")
+  status          String      @default("active") // ACTIVE, INACTIVE, BLOCKED
+  notes           String?
+  createdAt       DateTime    @default(now()) @map("created_at")
+  updatedAt       DateTime    @updatedAt @map("updated_at")
+
+  // Relations
+  invoices        Invoice[]
+  orders          SalesOrder[]
+
+  @@unique([tenantId, code])
+  @@index([tenantId])
+  @@index([email])
+  @@map("customers")
+  @@schema("public")
+}
+
+model Invoice {
+  id              String           @id @default(uuid())
+  tenantId        String           @map("tenant_id")
+  invoiceNumber   String           @map("invoice_number")
+  customerId      String           @map("customer_id")
+  invoiceDate     DateTime         @map("invoice_date")
+  dueDate         DateTime?        @map("due_date")
+  status          String           @default("draft") // DRAFT, SENT, PAID, OVERDUE, CANCELLED
+  subTotal        Decimal          @db.Decimal(12, 2) @map("sub_total")
+  taxAmount       Decimal          @db.Decimal(12, 2) @default(0) @map("tax_amount")
+  totalAmount     Decimal          @db.Decimal(12, 2) @map("total_amount")
+  paidAmount      Decimal          @db.Decimal(12, 2) @default(0) @map("paid_amount")
+  notes           String?
+  terms           String?
+  poNumber        String?          @map("po_number")
+  createdAt       DateTime         @default(now()) @map("created_at")
+  updatedAt       DateTime         @updatedAt @map("updated_at")
+  sentDate        DateTime?        @map("sent_date")
+  paidDate        DateTime?        @map("paid_date")
+
+  // Relations
+  customer        Customer         @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  lineItems       InvoiceLineItem[]
+  payments        Payment[]
+  journalEntry    JournalEntry?    @relation(fields: [journalEntryId], references: [id], onDelete: SetNull)
+  journalEntryId  String?          @map("journal_entry_id")
+
+  @@unique([tenantId, invoiceNumber])
+  @@index([tenantId, invoiceDate(sort: Desc)])
+  @@index([customerId])
+  @@index([status])
+  @@map("invoices")
+  @@schema("public")
+}
+
+model InvoiceLineItem {
+  id          String  @id @default(uuid())
+  invoiceId   String  @map("invoice_id")
+  description String
+  quantity    Decimal @db.Decimal(12, 4)
+  unitPrice   Decimal @db.Decimal(12, 2) @map("unit_price")
+  amount      Decimal @db.Decimal(12, 2) // quantity * unitPrice
+  taxRate     Decimal @db.Decimal(5, 2)  @default(0) @map("tax_rate")
+  taxAmount   Decimal @db.Decimal(12, 2) @default(0) @map("tax_amount")
+  sequence    Int     // Line item order
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  // Relations
+  invoice     Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+
+  @@index([invoiceId])
+  @@map("invoice_line_items")
+  @@schema("public")
+}
+
+model Payment {
+  id              String   @id @default(uuid())
+  tenantId        String   @map("tenant_id")
+  invoiceId       String   @map("invoice_id")
+  amount          Decimal  @db.Decimal(12, 2)
+  paymentDate     DateTime @map("payment_date")
+  paymentMethod   String   @map("payment_method") // CASH, CHECK, CARD, BANK_TRANSFER, etc.
+  referenceNumber String?  @map("reference_number") // Check #, Transaction ID, etc.
+  notes           String?
+  createdAt       DateTime @default(now()) @map("created_at")
+
+  // Relations
+  invoice         Invoice  @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
+
+  @@index([tenantId])
+  @@index([invoiceId])
+  @@index([paymentDate(sort: Desc)])
+  @@map("payments")
+  @@schema("public")
+}
+
+// ============================================================================
+// TAX CONFIGURATION MODELS
+// ============================================================================
+
+model TaxRate {
+  id          String   @id @default(uuid())
+  tenantId    String   @map("tenant_id")
+  name        String   // "Sales Tax", "VAT", "GST", etc.
+  code        String   // Tax code reference
+  rate        Decimal  @db.Decimal(5, 2) // Tax percentage
+  description String?
+  isActive    Boolean  @default(true) @map("is_active")
+  applicableFrom DateTime @map("applicable_from")
+  applicableTo DateTime? @map("applicable_to")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  // Relations
+  jurisdictions TaxJurisdiction[]
+
+  @@unique([tenantId, code])
+  @@index([tenantId])
+  @@map("tax_rates")
+  @@schema("public")
+}
+
+model TaxJurisdiction {
+  id         String   @id @default(uuid())
+  tenantId   String   @map("tenant_id")
+  taxRateId  String   @map("tax_rate_id")
+  country    String
+  state      String?
+  city       String?
+  isActive   Boolean  @default(true) @map("is_active")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  // Relations
+  taxRate    TaxRate  @relation(fields: [taxRateId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, taxRateId, country, state, city])
+  @@index([tenantId])
+  @@index([taxRateId])
+  @@map("tax_jurisdictions")
+  @@schema("public")
+}
+
+// ============================================================================
+// SALES ORDER MODELS
+// ============================================================================
+
+model SalesOrder {
+  id              String           @id @default(uuid())
+  tenantId        String           @map("tenant_id")
+  orderNumber     String           @map("order_number")
+  customerId      String           @map("customer_id")
+  orderDate       DateTime         @map("order_date")
+  expectedShip    DateTime?        @map("expected_ship")
+  status          String           @default("pending") // PENDING, CONFIRMED, SHIPPED, CANCELLED
+  subTotal        Decimal          @db.Decimal(12, 2) @map("sub_total")
+  taxAmount       Decimal          @db.Decimal(12, 2) @default(0) @map("tax_amount")
+  totalAmount     Decimal          @db.Decimal(12, 2) @map("total_amount")
+  notes           String?
+  createdAt       DateTime         @default(now()) @map("created_at")
+  updatedAt       DateTime         @updatedAt @map("updated_at")
+
+  // Relations
+  customer        Customer         @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  lineItems       SalesOrderLineItem[]
+
+  @@unique([tenantId, orderNumber])
+  @@index([tenantId, orderDate(sort: Desc)])
+  @@index([customerId])
+  @@index([status])
+  @@map("sales_orders")
+  @@schema("public")
+}
+
+model SalesOrderLineItem {
+  id          String   @id @default(uuid())
+  salesOrderId String  @map("sales_order_id")
+  description String
+  quantity    Decimal  @db.Decimal(12, 4)
+  unitPrice   Decimal  @db.Decimal(12, 2) @map("unit_price")
+  amount      Decimal  @db.Decimal(12, 2) // quantity * unitPrice
+  sequence    Int
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  // Relations
+  salesOrder  SalesOrder @relation(fields: [salesOrderId], references: [id], onDelete: Cascade)
+
+  @@index([salesOrderId])
+  @@map("sales_order_line_items")
+  @@schema("public")
+}
+
+// ============================================================================
+// CRM MODULE - Account, Lead, Opportunity Management
+// ============================================================================
+
+// Enums for CRM
+enum CrmAccountStatus {
+  PROSPECT
+  CUSTOMER
+  INACTIVE
+  ARCHIVED
+
+  @@schema("public")
+}
+
+enum CrmAccountType {
+  PROSPECT
+  EXISTING_CUSTOMER
+  PARTNER
+  VENDOR
+  COMPETITOR
+
+  @@schema("public")
+}
+
+enum CrmLeadStatus {
+  NEW
+  QUALIFIED
+  IN_PROGRESS
+  CONVERTED
+  NURTURING
+  UNQUALIFIED
+  REJECTED
+
+  @@schema("public")
+}
+
+enum CrmLeadGrade {
+  A
+  B
+  C
+  D
+
+  @@schema("public")
+}
+
+enum CrmLeadSource {
+  WEB
+  EMAIL
+  PHONE
+  REFERRAL
+  PAID_ADVERTISING
+  EVENT
+  SOCIAL_MEDIA
+  OTHER
+
+  @@schema("public")
+}
+
+enum CrmOpportunityStatus {
+  OPEN
+  WON
+  LOST
+  ON_HOLD
+
+  @@schema("public")
+}
+
+enum CrmForecastCategory {
+  PIPELINE
+  BEST_CASE
+  COMMIT
+  OMITTED
+  CLOSED
+
+  @@schema("public")
+}
+
+enum CrmActivityType {
+  CALL
+  EMAIL
+  MEETING
+  DEMO
+  PRESENTATION
+  NOTE
+  OTHER
+
+  @@schema("public")
+}
+
+enum CrmActivityStatus {
+  PLANNED
+  COMPLETED
+  CANCELLED
+  NO_SHOW
+
+  @@schema("public")
+}
+
+enum CrmInteractionType {
+  EMAIL
+  CALL
+  MEETING
+  CHAT
+  SMS
+  SOCIAL
+  WEBINAR
+  EVENT
+
+  @@schema("public")
+}
+
+enum CrmInteractionDirection {
+  INBOUND
+  OUTBOUND
+
+  @@schema("public")
+}
+
+enum CrmTaskType {
+  TODO
+  CALL
+  EMAIL
+  MEETING
+  FOLLOW_UP
+
+  @@schema("public")
+}
+
+enum CrmTaskStatus {
+  NOT_STARTED
+  IN_PROGRESS
+  COMPLETED
+  DEFERRED
+  WAITING
+
+  @@schema("public")
+}
+
+enum CrmTaskPriority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+
+  @@schema("public")
+}
+
+enum CrmSegmentType {
+  MANUAL
+  DYNAMIC
+  RFM
+  BEHAVIORAL
+  VALUE_BASED
+
+  @@schema("public")
+}
+
+enum CrmContactStatus {
+  ACTIVE
+  INACTIVE
+  DO_NOT_CONTACT
+
+  @@schema("public")
+}
+
+// CRM Account Model
+model CrmAccount {
+  id                    String   @id @default(uuid())
+  tenantId              String   @map("tenant_id")
+  accountNumber         String   @unique @map("account_number")
+  accountName           String   @map("account_name")
+  accountType           CrmAccountType @map("account_type")
+  status                CrmAccountStatus @default(PROSPECT)
+  industry              String?
+  website               String?
+  phone                 String?
+
+  // Hierarchy
+  parentAccountId       String?  @map("parent_account_id")
+  parentAccount         CrmAccount? @relation("AccountHierarchy", fields: [parentAccountId], references: [id])
+  childAccounts         CrmAccount[] @relation("AccountHierarchy")
+
+  // Address
+  billingAddress        String?  @map("billing_address")
+  billingCity           String?  @map("billing_city")
+  billingState          String?  @map("billing_state")
+  billingCountry        String?  @map("billing_country")
+  billingPostalCode     String?  @map("billing_postal_code")
+
+  shippingAddress       String?  @map("shipping_address")
+  shippingCity          String?  @map("shipping_city")
+  shippingState         String?  @map("shipping_state")
+  shippingCountry       String?  @map("shipping_country")
+
+  // Business metrics
+  numberOfEmployees     Int?     @map("number_of_employees")
+  annualRevenue         Decimal? @db.Decimal(15, 2) @map("annual_revenue")
+  totalRevenue          Decimal? @db.Decimal(15, 2) @default(0) @map("total_revenue")
+
+  // Relationship metrics
+  relationshipScore     Decimal? @db.Decimal(5, 2) @default(0) @map("relationship_score")
+  healthScore           Decimal? @db.Decimal(5, 2) @default(0) @map("health_score")
+  healthScoreTier       String?  @map("health_score_tier")
+  churnProbability      Decimal? @db.Decimal(5, 2) @default(0) @map("churn_probability")
+  lifetimeValue         Decimal? @db.Decimal(15, 2) @default(0) @map("lifetime_value")
+
+  // Contact tracking
+  accountOwnerUserId    String?  @map("account_owner_user_id")
+  customerSince         DateTime? @map("customer_since")
+  lastContactDate       DateTime? @map("last_contact_date")
+
+  // Audit
+  createdAt             DateTime @default(now()) @map("created_at")
+  updatedAt             DateTime @updatedAt @map("updated_at")
+  createdBy             String?  @map("created_by")
+  updatedBy             String?  @map("updated_by")
+
+  // Relations
+  contacts              CrmContact[]
+  opportunities         CrmOpportunity[]
+  activities            CrmActivity[]
+  interactions          CrmInteraction[]
+  tasks                 CrmTask[]
+  documents             CrmDocument[]
+  segments              CrmAccountSegment[]
+
+  @@index([tenantId])
+  @@index([status])
+  @@index([accountType])
+  @@index([healthScore])
+  @@index([relationshipScore])
+  @@index([churnProbability])
+  @@index([parentAccountId])
+  @@map("crm_accounts")
+  @@schema("public")
+}
+
+// CRM Contact Model
+model CrmContact {
+  id                    String   @id @default(uuid())
+  tenantId              String   @map("tenant_id")
+  accountId             String   @map("account_id")
+  firstName             String   @map("first_name")
+  lastName              String   @map("last_name")
+  email                 String?
+  phone                 String?
+  jobTitle              String?  @map("job_title")
+  department            String?
+
+  // Hierarchy - for reporting structure
+  reportingToContactId  String?  @map("reporting_to_contact_id")
+  reportingToContact    CrmContact? @relation("ContactHierarchy", fields: [reportingToContactId], references: [id])
+  subordinates          CrmContact[] @relation("ContactHierarchy")
+
+  // Preferences
+  isPrimary             Boolean  @default(false) @map("is_primary")
+  status                CrmContactStatus @default(ACTIVE)
+  emailOptOut           Boolean  @default(false) @map("email_opt_out")
+  smsOptOut             Boolean  @default(false) @map("sms_opt_out")
+  phoneOptOut           Boolean  @default(false) @map("phone_opt_out")
+
+  // Relationship metrics
+  relationshipScore     Decimal? @db.Decimal(5, 2) @default(0) @map("relationship_score")
+
+  // Contact tracking
+  lastContactDate       DateTime? @map("last_contact_date")
+
+  // Audit
+  createdAt             DateTime @default(now()) @map("created_at")
+  updatedAt             DateTime @updatedAt @map("updated_at")
+  createdBy             String?  @map("created_by")
+  updatedBy             String?  @map("updated_by")
+
+  // Relations
+  account               CrmAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  activities            CrmActivity[]
+  interactions          CrmInteraction[]
+  tasks                 CrmTask[]
+
+  @@index([tenantId])
+  @@index([accountId])
+  @@index([status])
+  @@index([isPrimary])
+  @@index([reportingToContactId])
+  @@map("crm_contacts")
+  @@schema("public")
+}
+
+// CRM Lead Model
+model CrmLead {
+  id                    String   @id @default(uuid())
+  tenantId              String   @map("tenant_id")
+  firstName             String   @map("first_name")
+  lastName              String   @map("last_name")
+  email                 String   @unique
+  phone                 String?
+  company               String?
+  jobTitle              String?  @map("job_title")
+  industry              String?
+
+  // Lead scoring
+  score                 Decimal  @db.Decimal(5, 2) @default(0)
+  grade                 CrmLeadGrade @default(D)
+  demographicScore      Decimal  @db.Decimal(5, 2) @default(0) @map("demographic_score")
+  behavioralScore       Decimal  @db.Decimal(5, 2) @default(0) @map("behavioral_score")
+  engagementScore       Decimal  @db.Decimal(5, 2) @default(0) @map("engagement_score")
+  firmographicScore     Decimal  @db.Decimal(5, 2) @default(0) @map("firmographic_score")
+
+  // BANT Qualification
+  hasBudget             Boolean? @map("has_budget")
+  hasAuthority          Boolean? @map("has_authority")
+  hasNeed               Boolean? @map("has_need")
+  hasTimeline           Boolean? @map("has_timeline")
+  bantScore             Int      @default(0) @map("bant_score")
+  qualificationStatus   String?  @map("qualification_status")
+
+  // Lead status
+  status                CrmLeadStatus @default(NEW)
+  leadSource            CrmLeadSource @default(OTHER) @map("lead_source")
+  assignedToUserId      String?  @map("assigned_to_user_id")
+
+  // Engagement metrics
+  emailOpens            Int      @default(0) @map("email_opens")
+  emailClicks           Int      @default(0) @map("email_clicks")
+  webVisits             Int      @default(0) @map("web_visits")
+  formSubmissions       Int      @default(0) @map("form_submissions")
+  lastActivityDate      DateTime? @map("last_activity_date")
+
+  // UTM tracking
+  utmSource             String?  @map("utm_source")
+  utmMedium             String?  @map("utm_medium")
+  utmCampaign           String?  @map("utm_campaign")
+
+  // Conversion
+  convertedAccountId    String?  @map("converted_account_id")
+  convertedContactId    String?  @map("converted_contact_id")
+  convertedOpportunityId String? @map("converted_opportunity_id")
+  convertedDate         DateTime? @map("converted_date")
+
+  // Scoring history
+  leadScoreHistory      Json     @default("[]") @map("lead_score_history")
+
+  // Audit
+  createdAt             DateTime @default(now()) @map("created_at")
+  updatedAt             DateTime @updatedAt @map("updated_at")
+  createdBy             String?  @map("created_by")
+  updatedBy             String?  @map("updated_by")
+
+  @@index([tenantId])
+  @@index([status])
+  @@index([grade])
+  @@index([score])
+  @@index([assignedToUserId])
+  @@index([email])
+  @@map("crm_leads")
+  @@schema("public")
+}
+
+// CRM Opportunity Model
+model CrmOpportunity {
+  id                    String   @id @default(uuid())
+  tenantId              String   @map("tenant_id")
+  accountId             String   @map("account_id")
+  name                  String
+  description           String?
+
+  // Amount and probability
+  amount                Decimal  @db.Decimal(15, 2)
+  probability           Int      @default(50) // 0-100%
+  expectedRevenue       Decimal  @db.Decimal(15, 2) @default(0) @map("expected_revenue")
+
+  // Pipeline
+  pipelineId            String   @map("pipeline_id")
+  stageId               String   @map("stage_id")
+  status                CrmOpportunityStatus @default(OPEN)
+  forecastCategory      CrmForecastCategory @default(PIPELINE) @map("forecast_category")
+
+  // Dates
+  closeDate             DateTime? @map("close_date")
+  openedDate            DateTime @default(now()) @map("opened_date")
+  closedDate            DateTime? @map("closed_date")
+
+  // Won/Lost details
+  wonDate               DateTime? @map("won_date")
+  wonReasonId           String?  @map("won_reason_id")
+  lostDate              DateTime? @map("lost_date")
+  lostReasonId          String?  @map("lost_reason_id")
+
+  // Tracking
+  ownerUserId           String   @map("owner_user_id")
+  nextStepDate          DateTime? @map("next_step_date")
+  nextStep              String?  @map("next_step")
+
+  // Competitors
+  competitors           String[] @default([])
+
+  // Decision makers
+  decisionMakerId       String?  @map("decision_maker_id")
+
+  // Audit
+  createdAt             DateTime @default(now()) @map("created_at")
+  updatedAt             DateTime @updatedAt @map("updated_at")
+  createdBy             String?  @map("created_by")
+  updatedBy             String?  @map("updated_by")
+
+  // Relations
+  account               CrmAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  stageHistory          CrmOpportunityStageHistory[]
+  products              CrmOpportunityProduct[]
+  activities            CrmActivity[]
+  interactions          CrmInteraction[]
+  tasks                 CrmTask[]
+
+  @@index([tenantId])
+  @@index([accountId])
+  @@index([status])
+  @@index([stageId])
+  @@index([probability])
+  @@index([closeDate])
+  @@index([ownerUserId])
+  @@map("crm_opportunities")
+  @@schema("public")
+}
+
+// Pipeline Configuration
+model CrmPipeline {
+  id                    String   @id @default(uuid())
+  tenantId              String   @map("tenant_id")
+  name                  String
+  description           String?
+  isActive              Boolean  @default(true) @map("is_active")
+
+  createdAt             DateTime @default(now()) @map("created_at")
+  updatedAt             DateTime @updatedAt @map("updated_at")
+
+  // Relations
+  stages                CrmPipelineStage[]
+
+  @@index([tenantId])
+  @@map("crm_pipelines")
+  @@schema("public")
+}
+
+// Pipeline Stage
+model CrmPipelineStage {
+  id                    String   @id @default(uuid())
+  tenantId              String   @map("tenant_id")
+  pipelineId            String   @map("pipeline_id")
+  name                  String
+  description           String?
+  probability           Int      @default(50) // 0-100%
+  sequence              Int      // Order in pipeline
+  color                 String?  // UI color code
+  isClosed              Boolean  @default(false) @map("is_closed")
+  isWon                 Boolean  @default(false) @map("is_won")
+  requiredFields        String[] @default([]) @map("required_fields")
+
+  createdAt             DateTime @default(now()) @map("created_at")
+
+  // Relations
+  pipeline              CrmPipeline @relation(fields: [pipelineId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+  @@index([pipelineId])
+  @@map("crm_pipeline_stages")
+  @@schema("public")
+}
+
+// Opportunity Stage History
+model CrmOpportunityStageHistory {
+  id                    String   @id @default(uuid())
+  tenantId              String   @map("tenant_id")
+  opportunityId         String   @map("opportunity_id")
+  stageId               String   @map("stage_id")
+
+  entryDate             DateTime @default(now()) @map("entry_date")
+  exitDate              DateTime? @map("exit_date")
+  durationDays          Int?     @map("duration_days")
+
+  amountAtEntry         Decimal  @db.Decimal(15, 2) @map("amount_at_entry")
+  amountAtExit          Decimal? @db.Decimal(15, 2) @map("amount_at_exit")
+
+  // Relations
+  opportunity           CrmOpportunity @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+
+  @@index([opportunityId])
+  @@index([stageId])
+  @@map("crm_opportunity_stage_history")
+  @@schema("public")
+}
+
+// Opportunity Products
+model CrmOpportunityProduct {
+  id                    String   @id @default(uuid())
+  tenantId              String   @map("tenant_id")
+  opportunityId         String   @map("opportunity_id")
+
+  productName           String   @map("product_name")
+  quantity              Int
+  unitPrice             Decimal  @db.Decimal(12, 2) @map("unit_price")
+  discount              Decimal  @db.Decimal(5, 2) @default(0)
+  totalPrice            Decimal  @db.Decimal(15, 2) @map("total_price")
+
+  sequence              Int
+
+  createdAt             DateTime @default(now()) @map("created_at")
+
+  // Relations
+  opportunity           CrmOpportunity @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+
+  @@index([opportunityId])
+  @@map("crm_opportunity_products")
+  @@schema("public")
+}
+
+// CRM Activity
+model CrmActivity {
+  id                    String   @id @default(uuid())
+  tenantId              String   @map("tenant_id")
+  activityType          CrmActivityType @map("activity_type")
+  subject               String
+  description           String?
+  activityDate          DateTime @map("activity_date")
+  durationMinutes       Int?     @map("duration_minutes")
+  location              String?
+
+  // Relations to entities
+  accountId             String?  @map("account_id")
+  contactId             String?  @map("contact_id")
+  opportunityId         String?  @map("opportunity_id")
+  leadId                String?  @map("lead_id")
+
+  // Status and outcome
+  status                CrmActivityStatus @default(PLANNED)
+  outcome               String?
+
+  // Assignment
+  assignedToUserId      String?  @map("assigned_to_user_id")
+  createdByUserId       String   @map("created_by_user_id")
+
+  // Privacy
+  isPrivate             Boolean  @default(false) @map("is_private")
+
+  // Tags
+  tags                  String[] @default([])
+
+  // Audit
+  createdAt             DateTime @default(now()) @map("created_at")
+  updatedAt             DateTime @updatedAt @map("updated_at")
+
+  // Relations
+  account               CrmAccount? @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  contact               CrmContact? @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  opportunity           CrmOpportunity? @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+  @@index([activityType])
+  @@index([status])
+  @@index([accountId])
+  @@index([contactId])
+  @@index([opportunityId])
+  @@index([assignedToUserId])
+  @@index([activityDate])
+  @@map("crm_activities")
+  @@schema("public")
+}
+
+// CRM Interaction (Omnichannel)
+model CrmInteraction {
+  id                    String   @id @default(uuid())
+  tenantId              String   @map("tenant_id")
+  interactionType       CrmInteractionType @map("interaction_type")
+  channel               String?
+  direction             CrmInteractionDirection @default(INBOUND)
+
+  subject               String?
+  summary               String?
+
+  // Relations to entities
+  accountId             String?  @map("account_id")
+  contactId             String?  @map("contact_id")
+  opportunityId         String?  @map("opportunity_id")
+  leadId                String?  @map("lead_id")
+
+  interactionDate       DateTime @map("interaction_date")
+
+  // Sentiment (for AI analysis)
+  sentimentScore        Decimal? @db.Decimal(3, 2) @map("sentiment_score") // -1 to 1
+  sentimentLabel        String?  @map("sentiment_label") // POSITIVE, NEGATIVE, NEUTRAL
+
+  // External integration
+  externalId            String?  @map("external_id")
+  externalSource        String?  @map("external_source")
+
+  // Metadata
+  metadata              Json?    @default("{}")
+
+  // Audit
+  createdAt             DateTime @default(now()) @map("created_at")
+  createdBy             String?  @map("created_by")
+
+  // Relations
+  account               CrmAccount? @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  contact               CrmContact? @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  opportunity           CrmOpportunity? @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+  @@index([interactionType])
+  @@index([direction])
+  @@index([accountId])
+  @@index([contactId])
+  @@index([opportunityId])
+  @@index([interactionDate])
+  @@map("crm_interactions")
+  @@schema("public")
+}
+
+// CRM Task
+model CrmTask {
+  id                    String   @id @default(uuid())
+  tenantId              String   @map("tenant_id")
+  subject               String
+  description           String?
+  taskType              CrmTaskType @map("task_type")
+  priority              CrmTaskPriority
+  status                CrmTaskStatus @default(NOT_STARTED)
+
+  dueDate               DateTime? @map("due_date")
+  reminderDate          DateTime? @map("reminder_date")
+  completedDate         DateTime? @map("completed_date")
+
+  // Relations to entities
+  accountId             String?  @map("account_id")
+  contactId             String?  @map("contact_id")
+  opportunityId         String?  @map("opportunity_id")
+  leadId                String?  @map("lead_id")
+
+  // Assignment
+  assignedToUserId      String?  @map("assigned_to_user_id")
+  createdByUserId       String   @map("created_by_user_id")
+
+  // Tags
+  tags                  String[] @default([])
+
+  // Audit
+  createdAt             DateTime @default(now()) @map("created_at")
+  updatedAt             DateTime @updatedAt @map("updated_at")
+
+  // Relations
+  account               CrmAccount? @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  contact               CrmContact? @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  opportunity           CrmOpportunity? @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+  @@index([status])
+  @@index([priority])
+  @@index([dueDate])
+  @@index([assignedToUserId])
+  @@index([accountId])
+  @@map("crm_tasks")
+  @@schema("public")
+}
+
+// CRM Document
+model CrmDocument {
+  id                    String   @id @default(uuid())
+  tenantId              String   @map("tenant_id")
+  accountId             String   @map("account_id")
+
+  documentName          String   @map("document_name")
+  documentType          String   @map("document_type")
+  fileUrl               String   @map("file_url")
+  fileSize              Int      @map("file_size")
+
+  version               Int      @default(1)
+  isLatestVersion       Boolean  @default(true) @map("is_latest_version")
+
+  uploadedByUserId      String   @map("uploaded_by_user_id")
+
+  createdAt             DateTime @default(now()) @map("created_at")
+  updatedAt             DateTime @updatedAt @map("updated_at")
+
+  // Relations
+  account               CrmAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+  @@index([accountId])
+  @@map("crm_documents")
+  @@schema("public")
+}
+
+// CRM Segment (for targeting and analysis)
+model CrmSegment {
+  id                    String   @id @default(uuid())
+  tenantId              String   @map("tenant_id")
+
+  segmentName           String   @map("segment_name")
+  description           String?
+  segmentType           CrmSegmentType @map("segment_type")
+
+  // Criteria for dynamic segments (JSON with AND/OR logic)
+  criteria              Json?
+  isDynamic             Boolean  @default(false) @map("is_dynamic")
+  isActive              Boolean  @default(true) @map("is_active")
+
+  memberCount           Int      @default(0) @map("member_count")
+
+  createdAt             DateTime @default(now()) @map("created_at")
+  updatedAt             DateTime @updatedAt @map("updated_at")
+
+  // Relations
+  accounts              CrmAccountSegment[]
+
+  @@index([tenantId])
+  @@index([segmentType])
+  @@index([isActive])
+  @@unique([tenantId, segmentName])
+  @@map("crm_segments")
+  @@schema("public")
+}
+
+// Segment Membership
+model CrmAccountSegment {
+  id                    String   @id @default(uuid())
+  accountId             String   @map("account_id")
+  segmentId             String   @map("segment_id")
+
+  addedAt               DateTime @default(now()) @map("added_at")
+
+  // Relations
+  account               CrmAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  segment               CrmSegment @relation(fields: [segmentId], references: [id], onDelete: Cascade)
+
+  @@unique([accountId, segmentId])
+  @@index([segmentId])
+  @@map("crm_account_segments")
+  @@schema("public")
+}
+
+// ============================================================================
+// TENANT-SPECIFIC SCHEMAS (Dynamic Creation)
+// ============================================================================
+// Note: Additional tables (products, inventory, etc.) will be
+// created dynamically in tenant-specific schemas as needed.
+// ============================================================================

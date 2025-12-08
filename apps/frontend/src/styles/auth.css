@@ -1,0 +1,108 @@
+.auth-container {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  padding: 20px;
+}
+
+.auth-wrapper {
+  width: 100%;
+  max-width: 420px;
+}
+
+.auth-card {
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2);
+  border-radius: 8px;
+  background: white;
+}
+
+.auth-card .ant-form-item {
+  margin-bottom: 16px;
+}
+
+.auth-card .ant-form-item:last-child {
+  margin-bottom: 0;
+}
+
+.auth-card .ant-btn-primary {
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  border-color: transparent;
+  height: 40px;
+  font-size: 16px;
+  font-weight: 500;
+}
+
+.auth-card .ant-btn-primary:hover {
+  background: linear-gradient(135deg, #5568d3 0%, #6a4396 100%);
+  border-color: transparent;
+}
+
+.auth-card .ant-input,
+.auth-card .ant-input-number {
+  border-radius: 4px;
+  height: 40px;
+}
+
+.auth-card .ant-input-prefix {
+  color: #8c8c8c;
+}
+
+.auth-card .ant-input:focus,
+.auth-card .ant-input-number:focus {
+  border-color: #667eea;
+  box-shadow: 0 0 0 2px rgba(102, 126, 234, 0.1);
+}
+
+.auth-card .ant-alert {
+  border-radius: 4px;
+  margin-bottom: 16px;
+}
+
+.auth-card .ant-divider {
+  background: transparent;
+}
+
+.auth-card .ant-typography {
+  color: #262626;
+}
+
+.auth-card .ant-typography-secondary {
+  color: #8c8c8c;
+}
+
+.ant-input-password-icon {
+  color: #8c8c8c;
+}
+
+/* Responsive design */
+@media (max-width: 576px) {
+  .auth-container {
+    padding: 16px;
+  }
+
+  .auth-wrapper {
+    max-width: 100%;
+  }
+
+  .auth-card {
+    border-radius: 12px;
+  }
+}
+
+/* Animation */
+@keyframes slideIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.auth-card {
+  animation: slideIn 0.4s ease-out;
+}

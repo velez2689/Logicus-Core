@@ -1,0 +1,66 @@
+ID,Feature,Module,Priority,Reach,Impact,Confidence,Effort_Weeks,RICE_Score,Sprint,Agent_Primary,Agent_Secondary,Dependencies,Status,Notes
+PH1-001,User Registration & Login,Core Platform,P0,1000,3.0,100%,2,150.0,1,Forge,Canvas,,Pending,Email/password + OAuth
+PH1-002,Password Reset Flow,Core Platform,P0,1000,1.0,100%,1,100.0,1,Forge,Canvas,,Pending,Email-based reset
+PH1-003,User Profile Management,Core Platform,P0,1000,1.0,100%,1,100.0,1,Forge,Canvas,PH1-001,Pending,Edit profile info
+PH1-004,Multi-Factor Authentication (MFA),Core Platform,P0,1000,2.0,90%,2,90.0,2,Forge,,PH1-001,Pending,TOTP-based
+PH1-005,Session Management,Core Platform,P0,1000,2.0,100%,1,200.0,1,Forge,,PH1-001,Pending,JWT tokens
+PH1-006,Role Definition System,RBAC,P0,1000,3.0,100%,3,100.0,2,Forge,Keeper,,Pending,Create/edit roles
+PH1-007,Permission Assignment UI,RBAC,P0,1000,2.0,100%,2,100.0,2,Canvas,Forge,PH1-006,Pending,Admin interface
+PH1-008,Role Assignment to Users,RBAC,P0,1000,2.0,100%,1,200.0,2,Forge,Canvas,PH1-006,Pending,Assign roles
+PH1-009,Permission Checking Middleware,RBAC,P0,1000,3.0,100%,2,150.0,2,Forge,,PH1-006,Pending,Backend enforcement
+PH1-010,Audit Log for Permissions,RBAC,P1,800,1.5,100%,1,120.0,3,Forge,Keeper,,Pending,Track permission changes
+PH1-011,Tenant Provisioning System,Multi-Tenant,P0,1000,3.0,90%,3,90.0,3,Forge,Keeper,,Pending,Create new tenants
+PH1-012,Tenant Data Isolation,Multi-Tenant,P0,1000,3.0,100%,2,150.0,3,Keeper,Forge,,Pending,Database-level isolation
+PH1-013,Tenant Switching UI,Multi-Tenant,P0,1000,2.0,100%,1,200.0,3,Canvas,,PH1-011,Pending,Switch between tenants
+PH1-014,Tenant Configuration Management,Multi-Tenant,P1,800,1.5,90%,2,54.0,4,Forge,Canvas,PH1-011,Pending,Per-tenant settings
+PH1-015,Tenant Branding Customization,Multi-Tenant,P2,500,1.0,80%,2,20.0,5,Canvas,,PH1-011,Pending,Logo/colors
+PH1-016,Dashboard Layout Engine,Dashboard,P0,1000,2.5,90%,3,75.0,4,Canvas,Forge,,Pending,Widget-based
+PH1-017,Default Dashboard Widgets,Dashboard,P0,1000,2.0,100%,2,100.0,4,Canvas,Forge,PH1-016,Pending,Basic widgets
+PH1-018,Widget Customization UI,Dashboard,P1,800,1.5,90%,2,54.0,5,Canvas,,PH1-016,Pending,Drag and drop
+PH1-019,Global Search Functionality,Dashboard,P1,1000,2.0,80%,3,53.3,5,Forge,Canvas,,Pending,Full-text search
+PH1-020,Notification Center,Dashboard,P1,1000,1.5,90%,2,67.5,5,Forge,Canvas,,Pending,In-app notifications
+PH1-021,User Preferences System,Dashboard,P1,1000,1.0,100%,1,100.0,4,Forge,Canvas,,Pending,Save user settings
+PH1-022,Mobile-Responsive Layout,Dashboard,P0,1000,3.0,100%,3,100.0,4,Canvas,Aura,,Pending,Bootstrap/TailwindCSS
+PH1-023,Navigation Menu System,Dashboard,P0,1000,2.5,100%,2,125.0,4,Canvas,,PH1-022,Pending,Responsive menu
+PH1-024,RESTful API Framework,API Infrastructure,P0,1000,3.0,100%,2,150.0,1,Forge,,PH1-001,Pending,Express/NestJS
+PH1-025,OpenAPI 3.0 Specification,API Infrastructure,P0,800,2.0,100%,2,80.0,2,Forge,,PH1-024,Pending,Auto-generated
+PH1-026,Swagger UI Documentation,API Infrastructure,P0,800,2.0,100%,1,160.0,2,Forge,,PH1-025,Pending,Interactive docs
+PH1-027,GraphQL API Setup,API Infrastructure,P1,600,2.0,80%,3,32.0,6,Forge,,PH1-024,Pending,Apollo Server
+PH1-028,API Authentication (JWT),API Infrastructure,P0,1000,3.0,100%,1,300.0,1,Forge,,PH1-005,Pending,JWT validation
+PH1-029,API Key Management,API Infrastructure,P1,600,1.5,90%,2,40.5,6,Forge,Canvas,,Pending,For integrations
+PH1-030,Rate Limiting Middleware,API Infrastructure,P0,1000,2.0,100%,1,200.0,2,Forge,,PH1-024,Pending,Prevent abuse
+PH1-031,API Request Logging,API Infrastructure,P1,800,1.0,100%,1,80.0,3,Forge,,PH1-024,Pending,Morgan/Winston
+PH1-032,Error Handling Framework,API Infrastructure,P0,1000,2.5,100%,2,125.0,1,Forge,,PH1-024,Pending,Standardized errors
+PH1-033,Database Schema (Core),Database,P0,1000,3.0,100%,3,100.0,1,Keeper,,PH1-001,Pending,PostgreSQL schema
+PH1-034,Database Migrations Setup,Database,P0,1000,2.5,100%,1,250.0,1,Keeper,Pipeline,,Pending,Prisma/TypeORM
+PH1-035,Connection Pooling Config,Database,P0,1000,2.0,100%,1,200.0,1,Keeper,Forge,,Pending,Optimize connections
+PH1-036,Database Seeding Scripts,Database,P1,800,1.0,100%,1,80.0,2,Keeper,,PH1-033,Pending,Dev/test data
+PH1-037,Backup & Recovery Setup,Database,P1,1000,2.0,90%,2,90.0,5,Pipeline,Keeper,,Pending,Automated backups
+PH1-038,Email Service Integration,Infrastructure,P0,1000,2.0,100%,1,200.0,2,Forge,,PH1-001,Pending,SendGrid/AWS SES
+PH1-039,File Upload Service,Infrastructure,P1,800,1.5,90%,2,54.0,5,Forge,,PH1-024,Pending,S3/local storage
+PH1-040,Logging Infrastructure,Infrastructure,P0,1000,2.0,100%,1,200.0,1,Pipeline,Forge,,Pending,Winston/Pino
+PH1-041,Environment Config Management,Infrastructure,P0,1000,2.5,100%,1,250.0,1,Pipeline,Forge,,Pending,dotenv
+PH1-042,Docker Containerization,Infrastructure,P0,1000,2.5,100%,2,125.0,3,Pipeline,,PH1-041,Pending,Dockerfile + compose
+PH1-043,CI/CD Pipeline Setup,Infrastructure,P0,1000,3.0,90%,3,90.0,4,Pipeline,Paladin,,Pending,GitHub Actions
+PH1-044,Testing Framework Setup,Testing,P0,1000,3.0,100%,2,150.0,1,Sentinel,Forge,,Pending,Jest + Supertest
+PH1-045,Test Coverage Reporting,Testing,P0,1000,2.0,100%,1,200.0,2,Sentinel,Paladin,,Pending,Istanbul/NYC
+PH1-046,E2E Testing Framework,Testing,P1,800,2.0,80%,3,42.7,5,Sentinel,Canvas,,Pending,Cypress/Playwright
+PH1-047,Security Scanning Setup,Security,P0,1000,3.0,90%,1,270.0,2,Paladin,Pipeline,,Pending,Snyk/OWASP ZAP
+PH1-048,CORS Configuration,Security,P0,1000,2.0,100%,1,200.0,1,Forge,,PH1-024,Pending,Secure CORS
+PH1-049,Input Validation Framework,Security,P0,1000,3.0,100%,1,300.0,1,Forge,,PH1-024,Pending,Joi/class-validator
+PH1-050,XSS Protection,Security,P0,1000,3.0,100%,1,300.0,2,Forge,Canvas,,Pending,Helmet.js
+PH1-051,SQL Injection Prevention,Security,P0,1000,3.0,100%,1,300.0,1,Keeper,Forge,PH1-033,Pending,ORM + parameterized
+PH1-052,HTTPS/TLS Configuration,Security,P0,1000,3.0,100%,1,300.0,3,Pipeline,,PH1-042,Pending,SSL certificates
+PH1-053,Secrets Management,Security,P0,1000,2.5,100%,1,250.0,1,Pipeline,Forge,,Pending,Environment vars
+PH1-054,Login Page UI,Frontend,P0,1000,2.5,100%,1,250.0,1,Canvas,Aura,PH1-001,Pending,React component
+PH1-055,Dashboard UI Layout,Frontend,P0,1000,3.0,100%,3,100.0,4,Canvas,Aura,PH1-016,Pending,Responsive layout
+PH1-056,User Management UI,Frontend,P0,1000,2.0,100%,2,100.0,2,Canvas,Aura,PH1-003,Pending,CRUD interface
+PH1-057,Role Management UI,Frontend,P0,1000,2.0,100%,2,100.0,3,Canvas,Aura,PH1-006,Pending,Admin interface
+PH1-058,Settings/Preferences UI,Frontend,P1,800,1.5,100%,1,120.0,4,Canvas,,PH1-021,Pending,User settings
+PH1-059,Error/Success Notifications,Frontend,P0,1000,2.0,100%,1,200.0,1,Canvas,,PH1-054,Pending,Toast notifications
+PH1-060,Loading States & Spinners,Frontend,P0,1000,1.5,100%,1,150.0,1,Canvas,,PH1-054,Pending,UX polish
+PH1-061,Form Validation (Client),Frontend,P0,1000,2.0,100%,1,200.0,1,Canvas,,PH1-054,Pending,Real-time validation
+PH1-062,Design System Setup,UX Design,P0,1000,3.0,100%,2,150.0,1,Aura,,,,Pending,Colors/typography/components
+PH1-063,Wireframes (Core Screens),UX Design,P0,1000,2.5,100%,2,125.0,1,Aura,,,,Pending,Login/dashboard/settings
+PH1-064,UI Component Library,UX Design,P1,800,2.0,100%,3,53.3,2,Aura,Canvas,,Pending,Reusable components
+PH1-065,Accessibility Audit (WCAG 2.1),UX Design,P1,600,2.0,80%,1,96.0,5,Aura,Sentinel,,Pending,A11y compliance
